@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "451398365381",
+    "project_id": "fir-aefe9",
+    "storage_bucket": "fir-aefe9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:451398365381:android:f7acea3e7cda9bacdbc0ac",
+        "android_client_info": {
+          "package_name": "kelas.paba.firebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAr3e1TIs4GuzpPaoYUhB6EVQJTBH62FcA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
