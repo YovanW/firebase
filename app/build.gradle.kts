@@ -57,4 +57,5 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation(libs.cloudinary)
 }
