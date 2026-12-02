@@ -38,6 +38,23 @@ class MainActivity : AppCompatActivity() {
         )
         binding.lvData.adapter = lvAdapter
 
+        binding.lvData.setOnItemLongClickListener { parent, view, position, id ->
+            val namaProvinsi = dataProvinsi[position]["provinsi"]
+            if (namaProvinsi != null){
+                db.collection("tbProvinsi")
+                    .document(namaProvinsi)
+                    .delete()
+                    .addOnSuccessListener {
+                        Log.d("Firebase", "Data berhasil dihapus")
+                        readData()
+                    }
+                    .addOnFailureListener {
+                        Log.d("Firebase", it.message.toString())
+                    }
+            }
+            true
+        }
+
         binding.simpanData.setOnClickListener {
             val provinsi = binding.etProvinsi.text.toString().trim()
             val ibukota = binding.etIbukota.text.toString().trim()
@@ -53,7 +70,8 @@ class MainActivity : AppCompatActivity() {
     private fun tambahData(provinsi: String, ibukota: String) {
         val dataBaru = dtProvinsi(provinsi, ibukota)
         db.collection("tbProvinsi")
-            .add(dataBaru)
+            .document(dataBaru.provinsi)
+            .set(dataBaru)
             .addOnSuccessListener {
                 binding.etProvinsi.setText("")
                 binding.etIbukota.setText("")
