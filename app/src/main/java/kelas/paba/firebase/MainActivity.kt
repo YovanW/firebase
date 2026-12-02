@@ -3,19 +3,21 @@ package kelas.paba.firebase
 import android.os.Bundle
 import android.util.Log
 import android.widget.ArrayAdapter
+import android.widget.ImageView
 import android.widget.SimpleAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import kelas.paba.firebase.databinding.ActivityMainBinding
+import com.bumptech.glide.Glide
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val db = Firebase.firestore
 //    private val dataProvinsi = ArrayList<dtProvinsi>()
-    var dataProvinsi: MutableList<Map<String, String>> = ArrayList()
+    var dataProvinsi: MutableList<Map<String, Any>> = ArrayList()
 //    private lateinit var lvAdapter: ArrayAdapter<dtProvinsi>
     lateinit var lvAdapter: SimpleAdapter
 
@@ -29,17 +31,45 @@ class MainActivity : AppCompatActivity() {
 //            android.R.layout.simple_list_item_1,
 //            dataProvinsi
 //        )
+//        lvAdapter = SimpleAdapter(
+//            this,
+//            dataProvinsi,
+//            android.R.layout.simple_list_item_2,
+//            arrayOf("provinsi", "ibukota"),
+//            intArrayOf(android.R.id.text1, android.R.id.text2)
+//        )
+
         lvAdapter = SimpleAdapter(
             this,
             dataProvinsi,
-            android.R.layout.simple_list_item_2,
-            arrayOf("provinsi", "ibukota"),
-            intArrayOf(android.R.id.text1, android.R.id.text2)
+            R.layout.list_item_with_image,
+            arrayOf<String>("imgLogo", "provinsi", "ibukota"),
+            intArrayOf(R.id.imgLogo, R.id.text1, R.id.text2)
         )
+
+        lvAdapter.setViewBinder{ view, data, _ ->
+            if (view.id == R.id.imgLogo){
+                val imgView = view as ImageView
+                val defaultImage = R.drawable.ic_launcher_background
+                if (data is String && data.isNotEmpty()){
+                    Glide.with(this@MainActivity)
+                        .load(data)
+                        .placeholder(defaultImage)
+                        .error(defaultImage)
+                        .centerCrop()
+                        .into(imgView)
+                }else{
+                    imgView.setImageResource(defaultImage)
+                }
+            }
+            false
+        }
+
         binding.lvData.adapter = lvAdapter
 
         binding.lvData.setOnItemLongClickListener { parent, view, position, id ->
-            val namaProvinsi = dataProvinsi[position]["provinsi"]
+//            val namaProvinsi = dataProvinsi[position]["provinsi"]
+            val namaProvinsi = dataProvinsi[position]["provinsi"].toString()
             if (namaProvinsi != null){
                 db.collection("tbProvinsi")
                     .document(namaProvinsi)
@@ -82,6 +112,11 @@ class MainActivity : AppCompatActivity() {
             .addOnFailureListener {
                 Log.d("Firebase", it.message.toString())
             }
+        val dt: MutableMap<String, Any> = HashMap(3)
+        dt["imgLogo"] = R.drawable.ic_launcher_background
+        dt["provinsi"] = provinsi
+        dt["ibukota"] = ibukota
+        dataProvinsi.add(dt)
     }
 
     private fun readData() {
