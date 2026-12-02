@@ -1,16 +1,25 @@
 package kelas.paba.firebase
 
+import android.app.AlertDialog
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import android.widget.ArrayAdapter
 import android.widget.ImageView
 import android.widget.SimpleAdapter
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.registerForActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.firestore
 import kelas.paba.firebase.databinding.ActivityMainBinding
 import com.bumptech.glide.Glide
+import com.cloudinary.android.MediaManager
+import com.cloudinary.android.callback.UploadCallback
+import com.google.firebase.firestore.FirebaseFirestore
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
@@ -20,6 +29,10 @@ class MainActivity : AppCompatActivity() {
     var dataProvinsi: MutableList<Map<String, Any>> = ArrayList()
 //    private lateinit var lvAdapter: ArrayAdapter<dtProvinsi>
     lateinit var lvAdapter: SimpleAdapter
+    private val CLOUDINARY_CLOUD_NAME = "wv9qsmwb"
+    private val UNSIGNED_UPLOAD_PRESET = "ml_default"
+    private var selectedImageUri: Uri? = null
+    private var cameraImageUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +51,9 @@ class MainActivity : AppCompatActivity() {
 //            arrayOf("provinsi", "ibukota"),
 //            intArrayOf(android.R.id.text1, android.R.id.text2)
 //        )
+
+        val config = mapOf("cloud_name" to CLOUDINARY_CLOUD_NAME)
+        MediaManager.init(this,config)
 
         lvAdapter = SimpleAdapter(
             this,
@@ -143,6 +159,74 @@ class MainActivity : AppCompatActivity() {
             .addOnFailureListener {
                 Log.d("Firebase", it.message.toString())
             }
+    }
+
+    private val pickImageFromGallery = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        uri?.let {
+            selectedImageUri = it
+            binding.ivUpload.setImageURI(it)
+        }
+    }
+
+    private val takePicture = registerForActivityResult(
+        ActivityResultContracts.TakePicture()
+    ) { success: Boolean ->
+        if (success) {
+            selectedImageUri = cameraImageUri
+            binding.ivUpload.setImageURI(cameraImageUri)
+        }
+    }
+
+    private fun createImageUri(): Uri?{
+        val imageFile = File(
+            cacheDir,
+            "temp_image_${System.currentTimeMillis()}.jpg"
+        )
+        return FileProvider.getUriForFile(
+            this,
+            "$packageName.fileprovider",
+            imageFile
+        )
+    }
+
+    private fun showImagePickDialog(){
+        val options = arrayOf("Pilih dari galeri", "Ambil Foto")
+        AlertDialog.Builder(this)
+            .setTitle("Pilih Gambar")
+            .setItems(options){
+                dialod, which ->
+                when(which){
+                    0 -> {
+                        pickImageFromGallery.launch("image/*")
+                    }
+                    1 -> {
+                        createImageUri()?.let {
+                            uri ->
+                            cameraImageUri = uri
+                            takePicture.launch(uri)
+                        }?: run {
+                            Toast.makeText(
+                                this, "Gagal menyiapkan kamera",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            Log.e("Camera,+", "createImageUri() mengembalikan null")
+                        }
+                    }
+                }
+            }.show()
+    }
+
+    private fun uploadToCloudinary(db: FirebaseFirestore, uri: Uri, provinsi:String, ibukota:String){
+        Log.d("Cloudinary", "Uploading with preset: $UNSIGNED_UPLOAD_PRESET")
+
+        MediaManager.get().upload(uri)
+            .unsigned(UNSIGNED_UPLOAD_PRESET)
+            .option("folder", "cobaUpload")
+            .callback(object: UploadCallback){
+
+            }).dispatch()
     }
 
 }
