@@ -17,6 +17,7 @@ import com.google.firebase.firestore.firestore
 import kelas.paba.firebase.databinding.ActivityMainBinding
 import com.bumptech.glide.Glide
 import com.cloudinary.android.MediaManager
+import com.cloudinary.android.callback.ErrorInfo
 import com.cloudinary.android.callback.UploadCallback
 import com.google.firebase.firestore.FirebaseFirestore
 import java.io.File
@@ -101,11 +102,19 @@ class MainActivity : AppCompatActivity() {
             true
         }
 
+        binding.ivUpload.setOnClickListener {
+            showImagePickDialog()
+        }
+
         binding.simpanData.setOnClickListener {
             val provinsi = binding.etProvinsi.text.toString().trim()
             val ibukota = binding.etIbukota.text.toString().trim()
             if (provinsi.isEmpty() || ibukota.isEmpty()) {
-                Toast.makeText(this, "Isi semua data", Toast.LENGTH_SHORT).show()
+                Log.w("Firebase", "Provinsi dan ibukota tidak boleh kosong")
+                return@setOnClickListener
+            }
+            if (selectedImageUri != null) {
+                uploadToCloudinary(selectedImageUri!!, provinsi, ibukota)
             } else {
                 tambahData(provinsi, ibukota)
             }
@@ -113,14 +122,16 @@ class MainActivity : AppCompatActivity() {
         readData()
     }
 
-    private fun tambahData(provinsi: String, ibukota: String) {
-        val dataBaru = dtProvinsi(provinsi, ibukota)
+    private fun tambahData(provinsi: String, ibukota: String, imageUrl:String = "") {
+        val dataBaru = dtProvinsi(provinsi, ibukota, imageUrl)
         db.collection("tbProvinsi")
             .document(dataBaru.provinsi)
             .set(dataBaru)
             .addOnSuccessListener {
                 binding.etProvinsi.setText("")
                 binding.etIbukota.setText("")
+                binding.ivUpload.setImageResource(R.drawable.ic_launcher_background)
+                selectedImageUri = null
                 Toast.makeText(this, "Data berhasil ditambahkan", Toast.LENGTH_SHORT).show()
                 Log.d("Firebase", "${dataBaru.provinsi} Berhasil ditambahkan")
                 readData()
@@ -148,10 +159,11 @@ class MainActivity : AppCompatActivity() {
 //                    )
 //                    dataProvinsi.add(itemData)
 //                }
-                for (item in result){
-                    val dt: MutableMap<String, String> = HashMap(2)
-                    dt["provinsi"] = item.data["provinsi"].toString()
-                    dt["ibukota"] = item.data["ibukota"].toString()
+                for (item in result) {
+                    val dt: MutableMap<String, Any> = HashMap(3)
+                    dt["provinsi"] = item.data["provinsi"]?.toString() ?: ""
+                    dt["ibukota"] = item.data["ibukota"]?.toString() ?: ""
+                    dt["imgLogo"] = item.data["imageurl"]?.toString() ?: ""
                     dataProvinsi.add(dt)
                 }
                 lvAdapter.notifyDataSetChanged()
@@ -218,14 +230,39 @@ class MainActivity : AppCompatActivity() {
             }.show()
     }
 
-    private fun uploadToCloudinary(db: FirebaseFirestore, uri: Uri, provinsi:String, ibukota:String){
+    private fun uploadToCloudinary(uri: Uri, provinsi: String, ibukota: String) {
         Log.d("Cloudinary", "Uploading with preset: $UNSIGNED_UPLOAD_PRESET")
 
         MediaManager.get().upload(uri)
             .unsigned(UNSIGNED_UPLOAD_PRESET)
             .option("folder", "cobaUpload")
-            .callback(object: UploadCallback){
+            .callback(object : UploadCallback {
+                override fun onStart(requestId: String?) {
+                    Log.d("Cloudinary", "Upload started: $requestId")
+                }
 
+                override fun onProgress(requestId: String?, bytes: Long, totalBytes: Long) {
+                }
+
+                override fun onSuccess(requestId: String?, resultData: Map<*, *>?) {
+                    val url = resultData?.get("secure_url")?.toString()
+                    Log.d("Cloudinary", "Upload success: $url")
+                    tambahData(provinsi, ibukota, url ?: "")
+                }
+
+                override fun onError(requestId: String?, error: ErrorInfo?) {
+                    val errorMessage = error?.description ?: "Unknown error"
+                    Log.e("Cloudinary", "Upload error: $errorMessage")
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Upload failed: $errorMessage",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+
+                override fun onReschedule(requestId: String?, error: ErrorInfo?) {
+                    Log.e("Cloudinary", "Upload reschedule: $requestId")
+                }
             }).dispatch()
     }
 
